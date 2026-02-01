@@ -20,6 +20,8 @@ YOUTUBE_URL_RE = re.compile(r"(https?://)?(www\.)?(youtube\.com|youtu\.be)/")
 
 DOWNLOAD_DIR = "downloads"
 MAX_TELEGRAM_FILE_MB = int(os.environ.get("TELEGRAM_MAX_FILE_MB", "49"))
+YTDLP_COOKIES_FILE = os.environ.get("YTDLP_COOKIES_FILE")
+YTDLP_JS_RUNTIME = os.environ.get("YTDLP_JS_RUNTIME", "node")
 
 def progress_hook(d):
     # Runs in downloader thread; keep it simple.
@@ -56,14 +58,22 @@ def download_youtube(
 
     ffmpeg_location = os.environ.get("FFMPEG_LOCATION", r"C:\\ffmpeg\\bin")
 
+    base_opts = {
+        "outtmpl": f"{output_path}/%(title).200s.%(ext)s",
+        "verbose": False,
+        "progress_hooks": [progress_hook],
+        "noplaylist": False,  # allow playlists
+        "ffmpeg_location": ffmpeg_location,
+    }
+    if YTDLP_JS_RUNTIME:
+        base_opts["js_runtime"] = YTDLP_JS_RUNTIME
+    if YTDLP_COOKIES_FILE:
+        base_opts["cookies"] = YTDLP_COOKIES_FILE
+
     if format_choice == "mp3":
         ydl_opts = {
             "format": "bestaudio/best",
-            "outtmpl": f"{output_path}/%(title).200s.%(ext)s",
-            "verbose": False,
-            "progress_hooks": [progress_hook],
-            "noplaylist": False,
-            "ffmpeg_location": ffmpeg_location,
+            **base_opts,
             "postprocessors": [
                 {
                     "key": "FFmpegExtractAudio",
@@ -75,11 +85,7 @@ def download_youtube(
     else:
         ydl_opts = {
             "format": "best[ext=mp4]/best",
-            "outtmpl": f"{output_path}/%(title).200s.%(ext)s",
-            "verbose": False,
-            "progress_hooks": [progress_hook],
-            "noplaylist": False,  # allow playlists
-            "ffmpeg_location": ffmpeg_location,
+            **base_opts,
         }
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
